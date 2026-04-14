@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AeroRoute: Anti-Gravity Smart Delivery</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght@500;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #050505;
+            color: #00f3ff;
+            font-family: 'Rajdhani', sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* HUD (Heads Up Display) */
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(5, 10, 20, 0.7);
+            border: 1px solid #00f3ff;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.2), inset 0 0 10px rgba(0, 243, 255, 0.1);
+            backdrop-filter: blur(5px);
+            z-index: 10;
+            width: 320px;
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 15px;
+            text-shadow: 0 0 8px #00f3ff;
+        }
+
+        .stats {
+            font-size: 1.1rem;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px solid rgba(0, 243, 255, 0.3);
+            padding-bottom: 10px;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            flex: 1;
+            background: transparent;
+            color: #00f3ff;
+            border: 1px solid #00f3ff;
+            padding: 10px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            border-radius: 4px;
+        }
+
+        button:hover {
+            background: rgba(0, 243, 255, 0.2);
+            box-shadow: 0 0 10px #00f3ff;
+        }
+
+        button:active {
+            background: #00f3ff;
+            color: #000;
+        }
+
+        /* Toggle Switch */
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 5px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(0, 243, 255, 0.3);
+        }
+
+        .toggle-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.9rem;
+            color: #ff00ea;
+            text-shadow: 0 0 5px #ff00ea;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(255, 0, 234, 0.2);
+            border: 1px solid #ff00ea;
+            transition: .4s;
+            border-radius: 24px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background-color: #ff00ea;
+            transition: .4s;
+            border-radius: 50%;
+            box-shadow: 0 0 8px #ff00ea;
+        }
+
+        input:checked + .slider {
+            background-color: rgba(255, 0, 234, 0.4);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+
+        .instructions {
+            margin-top: 15px;
+            font-size: 0.85rem;
+            color: #888;
+            line-height: 1.4;
+        }
+
+        #target-marker {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            box-shadow: 0 0 15px #fff;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: translate(-50%, -50%) scale(0.8); opacity: 0.8; }
+            50% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.4; }
+            100% { transform: translate(-50%, -50%) scale(0.8); opacity: 0.8; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="hud">
+        <h1>AeroRoute</h1>
+        <div class="stats">
+            <span>System: <span id="statusText" style="color: #00f3ff;">ONLINE</span></span>
+            <span>Drones: <span id="droneCount">0</span></span>
+        </div>
+        
+        <div class="controls">
+            <div class="btn-group">
+                <button id="addBtn">+ Add Drone</button>
+                <button id="subBtn">- Reduce Drone</button>
+            </div>
+            
+            <div class="toggle-container">
+                <span class="toggle-label">AI Mode (Swarm Logic)</span>
+                <label class="switch">
+                    <input type="checkbox" id="aiToggle">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <div class="instructions">
+            > Click anywhere to set delivery coordinate.<br>
+            > AI Mode enables congestion avoidance and optimal routing.
+        </div>
+    </div>
+
+    <div id="target-marker"></div>
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const droneCountEl = document.getElementById('droneCount');
+        const addBtn = document.getElementById('addBtn');
+        const subBtn = document.getElementById('subBtn');
+        const aiToggle = document.getElementById('aiToggle');
+        const targetMarker = document.getElementById('target-marker');
+        const statusText = document.getElementById('statusText');
+
+        let width, height;
+        let drones =[];
+        let globalTarget = null;
+        let isAiMode = false;
+
+        // Resize Canvas
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Drone Class
+        class Drone {
+            constructor(x, y) {
+                this.x = x || Math.random() * width;
+                this.y = y || Math.random() * height;
+                this.vx = (Math.random() - 0.5) * 2;
+                this.vy = (Math.random() - 0.5) * 2;
+                this.radius = 4;
+                
+                // Each drone has a personal target
+                this.targetX = Math.random() * width;
+                this.targetY = Math.random() * height;
+            }
+
+            setTarget(x, y) {
+                this.targetX = x;
+                this.targetY = y;
+            }
+
+            update() {
+                // 1. Calculate direction to target
+                let dx = this.targetX - this.x;
+                let dy = this.targetY - this.y;
+                let distToTarget = Math.sqrt(dx * dx + dy * dy);
+
+                // If close to personal target and no global target, pick new random target
+                if (distToTarget < 10 && !globalTarget) {
+                    this.setTarget(Math.random() * width, Math.random() * height);
+                }
+
+                // Attraction to target
+                let forceX = 0;
+                let forceY = 0;
+                if (distToTarget > 0) {
+                    forceX = (dx / distToTarget) * 0.1;
+                    forceY = (dy / distToTarget) * 0.1;
+                }
+
+                // 2. Collision Avoidance (Repulsion)
+                let repX = 0;
+                let repY = 0;
+                
+                // AI mode parameters
+                let avoidanceRadius = isAiMode ? 70 : 25;
+                let avoidanceStrength = isAiMode ? 0.8 : 0.2;
+
+                for (let other of drones) {
+                    if (other === this) continue;
+                    let dX = this.x - other.x;
+                    let dY = this.y - other.y;
+                    let dist = Math.sqrt(dX * dX + dY * dY);
+
+                    if (dist < avoidanceRadius && dist > 0) {
+                        let repForce = (avoidanceRadius - dist) / avoidanceRadius;
+                        repX += (dX / dist) * repForce;
+                        repY += (dY / dist) * repForce;
+                    }
+                }
+
+                // Apply forces
+                this.vx += forceX + (repX * avoidanceStrength);
+                this.vy += forceY + (repY * avoidanceStrength);
+
+                // Speed limit
+                let speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+                let maxSpeed = isAiMode ? 4 : 2; // AI mode moves faster
+
+                if (speed > maxSpeed) {
+                    this.vx = (this.vx / speed) * maxSpeed;
+                    this.vy = (this.vy / speed) * maxSpeed;
+                }
+
+                // Friction
+                this.vx *= 0.98;
+                this.vy *= 0.98;
+
+                // Update Position
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Bounce off walls (Safety boundary)
+                if (this.x < 0 || this.x > width) this.vx *= -1;
+                if (this.y < 0 || this.y > height) this.vy *= -1;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                
+                if (isAiMode) {
+                    ctx.fillStyle = '#ff00ea';
+                    ctx.shadowColor = '#ff00ea';
+                } else {
+                    ctx.fillStyle = '#00f3ff';
+                    ctx.shadowColor = '#00f3ff';
+                }
+                
+                ctx.shadowBlur = 10;
+                ctx.fill();
+                ctx.shadowBlur = 0; // Reset for performance
+            }
+        }
+
+        // Initialize Drones
+        function initDrones(count) {
+            for (let i = 0; i < count; i++) {
+                drones.push(new Drone());
+            }
+            updateCount();
+        }
+
+        // Update UI Count
+        function updateCount() {
+            droneCountEl.innerText = drones.length;
+        }
+
+        // Draw Network Lines (AI Mode feature)
+        function drawNetwork() {
+            if (!isAiMode) return;
+            
+            ctx.lineWidth = 1;
+            for (let i = 0; i < drones.length; i++) {
+                for (let j = i + 1; j < drones.length; j++) {
+                    let dx = drones[i].x - drones[j].x;
+                    let dy = drones[i].y - drones[j].y;
+                    let dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < 80) {
+                        ctx.beginPath();
+                        ctx.strokeStyle = `rgba(255, 0, 234, ${1 - dist / 80})`;
+                        ctx.moveTo(drones[i].x, drones[i].y);
+                        ctx.lineTo(drones[j].x, drones[j].y);
+                        ctx.stroke();
+                    }
+                }
+            }
+        }
+
+        // Animation Loop
+        function animate() {
+            // Fading trail effect
+            ctx.fillStyle = 'rgba(5, 5, 10, 0.25)';
+            ctx.fillRect(0, 0, width, height);
+
+            drawNetwork();
+
+            for (let drone of drones) {
+                drone.update();
+                drone.draw();
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // --- Event Listeners ---
+
+        // Mouse Click: Set global target
+        window.addEventListener('mousedown', (e) => {
+            // Ignore clicks on HUD
+            if (e.target.closest('#hud')) return;
+
+            globalTarget = { x: e.clientX, y: e.clientY };
+            
+            // Move marker
+            targetMarker.style.left = e.clientX + 'px';
+            targetMarker.style.top = e.clientY + 'px';
+            targetMarker.style.opacity = 1;
+
+            // Assign target to all drones
+            for (let drone of drones) {
+                // Add slight randomness to target so they swarm around the point
+                let offsetX = (Math.random() - 0.5) * 50;
+                let offsetY = (Math.random() - 0.5) * 50;
+                drone.setTarget(globalTarget.x + offsetX, globalTarget.y + offsetY);
+            }
+        });
+
+        // Add Drone Button
+        addBtn.addEventListener('click', () => {
+            for(let i=0; i<5; i++) {
+                let d = new Drone();
+                if(globalTarget) d.setTarget(globalTarget.x, globalTarget.y);
+                drones.push(d);
+            }
+            updateCount();
+        });
+
+        // Reduce Drone Button
+        subBtn.addEventListener('click', () => {
+            if (drones.length > 0) {
+                drones.splice(0, 5); // Remove 5 at a time
+                updateCount();
+            }
+        });
+
+        // Toggle AI Mode
+        aiToggle.addEventListener('change', (e) => {
+            isAiMode = e.target.checked;
+            statusText.innerText = isAiMode ? "AI SWARM" : "ONLINE";
+            statusText.style.color = isAiMode ? "#ff00ea" : "#00f3ff";
+        });
+
+        // Start
+        initDrones(25);
+        animate();
+
+    </script>
+</body>
+</html>
